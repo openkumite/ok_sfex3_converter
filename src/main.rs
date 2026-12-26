@@ -21,7 +21,7 @@ fn main() -> Result<()> {
     let files = Files::open(&mut iso)?;
     eprintln!("{SERIAL}: {} files", files.entries.len());
     fs::create_dir_all(&out)?;
-    fs::write(out.join("program"), files.program(&mut iso)?)?;
+    fs::write(out.join("tables.bin"), files.tables(&mut iso)?)?;
     for e in &files.entries {
         let to = out.join("disc").join(&e.name);
         fs::create_dir_all(to.parent().context("no folder")?)?;

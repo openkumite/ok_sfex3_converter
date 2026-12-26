@@ -12,7 +12,7 @@ cargo run --release --locked -- "Street Fighter EX3 (USA).cue" out
 
 The disc's image can be a `.cue` with its `.bin`, an `.iso`, a `.chd` or a `.zip` of one. The new folder `out` then has
 
-- `program`: the game's program (`SLUS_201.30`, an ELF file),
+- `tables.bin`: the tables that the game's program (`SLUS_201.30`) keeps its moves, commands, skeletons and damage in, from address 0x306f80 on; none of its code,
 - `disc/`: the 582 files of its archive under their own names: `pl/` and `p00/`… (fighters), `stg/` (stages), `tga/` (pictures), `snd/` (sounds), `zmus/` (music), `finish/`.
 
 The files are as they are on the disc; none is converted into another format.
