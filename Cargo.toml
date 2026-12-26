@@ -1,0 +1,23 @@
+[package]
+name = "ok_sfex3_converter"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Reads the files of a Street Fighter EX3 disc (PlayStation 2) for OpenKumite"
+
+[[bin]]
+name = "okconv-sfex3"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+ok_converter_common = { git = "https://github.com/openkumite/ok_converter_common", branch = "main", default-features = false, features = ["disc"] }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
