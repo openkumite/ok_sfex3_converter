@@ -11,6 +11,8 @@ pub const SERIAL: &str = "SLUS-20130";
 const PROGRAM: &str = "SLUS_201.30";
 /// The one revision there is.
 const PROGRAM_SIZE: u32 = 5_644_094;
+/// Its data section, in the file: from address 0x306f80 on.
+const TABLES: std::ops::Range<usize> = 0x20_7f80..0x2c_8260;
 
 /// The disc's files.
 pub struct Files {
@@ -35,11 +37,11 @@ impl Files {
         Ok(Self { program, entries })
     }
 
-    /// The game's program, an ELF file.
-    pub fn program(&self, iso: &mut Iso) -> Result<Vec<u8>> {
+    /// The tables in the game's program: moves, commands, skeletons, damage. Its code is not among them.
+    pub fn tables(&self, iso: &mut Iso) -> Result<Vec<u8>> {
         let bytes = iso.read_file(self.program.0, self.program.1)?;
         ensure!(bytes.starts_with(b"\x7fELF"), "{PROGRAM} is no program");
-        Ok(bytes)
+        Ok(bytes.get(TABLES).with_context(|| format!("{PROGRAM} is too short"))?.to_vec())
     }
 
     pub fn read(&self, iso: &mut Iso, e: &Entry) -> Result<Vec<u8>> {
