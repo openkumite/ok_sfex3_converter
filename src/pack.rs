@@ -141,12 +141,11 @@ fn costume(id: u8, d: &[u8]) -> Result<Vec<u8>> {
     // what covers a joint has points of both parts
     let cover = |part: usize, n: usize, g: &Group| {
         let on = |p: usize| places.get(&p).is_some_and(|l| l.contains(&bits(g.points[n].pos)));
-        let above = BODY[slot(part)].1;
-        if !on(part) && on(above) {
-            above
-        } else {
-            part
+        if on(part) {
+            return part;
         }
+        // (the one under it, and some the one over it)
+        BODY.iter().filter(|b| b.1 == part).map(|b| b.0).chain([BODY[slot(part)].1]).find(|&p| on(p)).unwrap_or(part)
     };
     // a thing for two places is there twice
     let mut groups = vec![];
