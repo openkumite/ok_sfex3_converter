@@ -2,6 +2,10 @@
 //!
 //! The disc has the program and one large archive, `PS2.DAT`, whose list of files is `ARIKA.DAT` ([`archive`]).
 pub mod archive;
+mod model;
+mod motion;
+pub mod pack;
+mod sound;
 
 use anyhow::{ensure, Context, Result};
 use archive::Entry;
