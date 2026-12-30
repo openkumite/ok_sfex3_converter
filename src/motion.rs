@@ -64,9 +64,8 @@ impl Poses {
         let n = if long { 63 } else { 60 };
         let v = (0..n).map(|k| u16_at(d, at + 2 * k)).collect::<Result<Vec<_>>>()?;
         let v = if long {
-            // the place in two halves
-            let place = (0..3).map(|k| v[k].wrapping_add(v[k + 3]));
-            place.chain([0; 3]).chain(v[9..].iter().copied()).collect()
+            // (first how far the fighter goes meanwhile, which is no part of the pose)
+            v[3..6].iter().copied().chain([0; 3]).chain(v[9..].iter().copied()).collect()
         } else {
             v
         };
@@ -80,7 +79,9 @@ impl Poses {
     }
 }
 
-/// The motions of a list: `{"keys": [[ticks, pose]..], "smooth", "next"}`, by their number in it.
+/// The motions of a list: `{"keys": [[ticks, pose]..], "next"}`, by their number in it. The ticks are those that lead to
+/// the pose: the first one, at tick 0, always has one, and a motion of n ticks shows its last pose at n - 1. "way": how far
+/// the fighter goes along each key, if it takes them anywhere.
 fn clips(d: &[u8], list: usize, poses: &mut Poses) -> Result<BTreeMap<usize, Value>> {
     let mut all = BTreeMap::new();
     let mut end = usize::MAX;
@@ -104,7 +105,7 @@ fn clips(d: &[u8], list: usize, poses: &mut Poses) -> Result<BTreeMap<usize, Val
             None
         };
         let flags = u32_at(d, at + 4)?;
-        let mut keys = vec![];
+        let (mut keys, mut way) = (vec![], vec![]);
         loop {
             let k = at + 8 + 8 * keys.len();
             let long = u32_at(d, k)?;
@@ -112,10 +113,18 @@ fn clips(d: &[u8], list: usize, poses: &mut Poses) -> Result<BTreeMap<usize, Val
                 break;
             }
             ensure!(keys.len() < 1000, "a motion without an end");
-            keys.push(json!([long & 0xffff, poses.add(d, list + u32_at(d, k + 4)? as usize, flags & 1 != 0)?]));
+            let pose = list + u32_at(d, k + 4)? as usize;
+            keys.push(json!([long & 0xffff, poses.add(d, pose, flags & 1 != 0)?]));
+            if flags & 1 != 0 {
+                way.push([0, 2, 4].map(|n| u16_at(d, pose + n).map(|v| v as i16)).into_iter().collect::<Result<Vec<_>>>()?);
+            }
         }
         if !keys.is_empty() {
-            all.insert(n - 1, json!({"keys": keys, "smooth": flags & 2 != 0, "next": next}));
+            let mut motion = json!({"keys": keys, "next": next});
+            if way.iter().flatten().any(|v| *v != 0) {
+                motion["way"] = json!(way);
+            }
+            all.insert(n - 1, motion);
         }
     }
     Ok(all)
@@ -215,6 +224,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_motion_takes_the_fighter_along() {
+        let mut d = vec![];
+        let mut words = |w: &[u32]| w.iter().for_each(|w| d.extend(w.to_le_bytes()));
+        words(&[8 + 4, 0, 0x0800_0000]);
+        words(&[1, 1, 1, 52, 1, 52, 0, 0]);
+        words(&[0; 2]);
+        (0..63i16).for_each(|v| d.extend((v - 5).to_le_bytes()));
+        let mut poses = Poses::default();
+        let all = clips(&d, 0, &mut poses).unwrap();
+        assert_eq!(all[&0]["way"], json!([[-5, -4, -3], [-5, -4, -3]]));
+        assert_eq!(poses.data[..6], [-2i16, -1, 0].map(i16::to_le_bytes).concat());
+    }
+
+    #[test]
     fn a_motion_goes_on_with_another() {
         let mut d = vec![];
         let mut words = |w: &[u32]| w.iter().for_each(|w| d.extend(w.to_le_bytes()));
@@ -226,7 +249,7 @@ mod tests {
         let mut poses = Poses::default();
         let all = clips(&d, 0, &mut poses).unwrap();
         assert_eq!(all.len(), 1);
-        assert_eq!(all[&0], json!({"keys": [[3, 0], [5, 0]], "smooth": true, "next": 0x105}));
+        assert_eq!(all[&0], json!({"keys": [[3, 0], [5, 0]], "next": 0x105}));
         assert_eq!(poses.data.len(), 120);
     }
 }
